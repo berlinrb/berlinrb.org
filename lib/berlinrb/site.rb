@@ -28,7 +28,8 @@ module Berlinrb
       "next-meetup" => "home_next",
       "latest-talk" => "home_latest_talk",
       "recent-photos" => "home_photos",
-      "site-header" => "header"
+      "site-header" => "header",
+      "theme-script" => "theme"
     }.freeze
 
     include ERB::Util

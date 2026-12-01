@@ -11,6 +11,7 @@
 <%- end -%>
     <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)">
+<%= site.send(:render, "theme").strip.gsub(/^(?=.)/, "    ") %>
     <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 

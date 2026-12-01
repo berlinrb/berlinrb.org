@@ -12,18 +12,18 @@
 
 :root {
   color-scheme: light dark;
-  --ink: #171717;
-  --muted: #69665f;
-  --paper: #fbfaf7;
-  --surface: #fff;
-  --ruby: #c7162b;
-  --ruby-deep: #a91224;
-  --button: var(--ruby);
-  --button-hover: var(--ruby-deep);
+  --ink: light-dark(#171717, #ecebe7);
+  --muted: light-dark(#69665f, #a7a39a);
+  --paper: light-dark(#fbfaf7, #141311);
+  --surface: light-dark(#fff, #1c1b19);
+  --ruby: light-dark(#c7162b, #f25466);
+  --ruby-deep: light-dark(#a91224, #ff7a88);
+  --button: #c7162b;
+  --button-hover: light-dark(#a91224, #db2a3f);
   --gold: #f2c94c;
-  --line: rgba(23, 23, 23, 0.12);
-  --glow: rgba(199, 22, 43, 0.065);
-  --glow-soft: rgba(199, 22, 43, 0.035);
+  --line: light-dark(rgba(23, 23, 23, 0.12), rgba(236, 235, 231, 0.14));
+  --glow: light-dark(rgba(199, 22, 43, 0.065), rgba(199, 22, 43, 0.16));
+  --glow-soft: light-dark(rgba(199, 22, 43, 0.035), rgba(199, 22, 43, 0.08));
   --card-rest: 0 0 0 rgba(23, 23, 23, 0), 0 1px 2px rgba(23, 23, 23, 0.04);
   --card-lift: 0 14px 32px rgba(23, 23, 23, 0.12), 0 2px 6px rgba(23, 23, 23, 0.06);
   /* Card hover: one gentle ease-out for the lift, shadow, colour and arrow */
@@ -31,19 +31,24 @@
   --card-time: 0.45s;
 }
 
+/* The theme toggle in the header (templates/header.html.erb, run by
+   templates/theme.html.erb) overrides the system preference. Colors follow
+   color-scheme through light-dark(); anything else that changes in the dark
+   needs a rule under both
+   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) ... }
+   and :root[data-theme="dark"] ... */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --card-rest: 0 0 0 rgba(0, 0, 0, 0), 0 1px 2px rgba(0, 0, 0, 0.2);
+  --card-lift: 0 16px 36px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
-    --ink: #ecebe7;
-    --muted: #a7a39a;
-    --paper: #141311;
-    --surface: #1c1b19;
-    --ruby: #f25466;
-    --ruby-deep: #ff7a88;
-    --button: #c7162b;
-    --button-hover: #db2a3f;
-    --line: rgba(236, 235, 231, 0.14);
-    --glow: rgba(199, 22, 43, 0.16);
-    --glow-soft: rgba(199, 22, 43, 0.08);
+  :root:not([data-theme="light"]) {
     --card-rest: 0 0 0 rgba(0, 0, 0, 0), 0 1px 2px rgba(0, 0, 0, 0.2);
     --card-lift: 0 16px 36px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
   }
@@ -616,17 +621,11 @@ a:hover {
 
 .preview-dark {
   background: #14161a;
-  border-color: #14161a;
+  border-color: light-dark(#14161a, var(--line));
 }
 
 .preview-square img {
   outline: 1px dashed rgba(23, 23, 23, 0.12);
-}
-
-@media (prefers-color-scheme: dark) {
-  .preview-dark {
-    border-color: var(--line);
-  }
 }
 
 .logo-card .downloads {
@@ -942,9 +941,13 @@ a:hover {
 
 /* A dark page needs a deeper shadow to lift the note off the text behind */
 @media (prefers-color-scheme: dark) {
-  .tip [popover] {
+  :root:not([data-theme="light"]) .tip [popover] {
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55), 0 8px 40px 16px rgba(0, 0, 0, 0.7);
   }
+}
+
+:root[data-theme="dark"] .tip [popover] {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55), 0 8px 40px 16px rgba(0, 0, 0, 0.7);
 }
 
 @supports (anchor-name: --tip) {
@@ -1828,6 +1831,39 @@ a:hover {
   height: var(--logo-height);
 }
 
+.site-logo .logo-dark,
+.theme-toggle .theme-to-light {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .site-logo .logo-light,
+  :root:not([data-theme="light"]) .theme-toggle .theme-to-dark {
+    display: none;
+  }
+
+  :root:not([data-theme="light"]) .site-logo .logo-dark {
+    display: block;
+  }
+
+  :root:not([data-theme="light"]) .theme-toggle .theme-to-light {
+    display: inline-flex;
+  }
+}
+
+:root[data-theme="dark"] .site-logo .logo-light,
+:root[data-theme="dark"] .theme-toggle .theme-to-dark {
+  display: none;
+}
+
+:root[data-theme="dark"] .site-logo .logo-dark {
+  display: block;
+}
+
+:root[data-theme="dark"] .theme-toggle .theme-to-light {
+  display: inline-flex;
+}
+
 .site-nav {
   display: flex;
   flex-wrap: wrap;
@@ -1850,6 +1886,41 @@ a:hover {
 
 .site-nav-cta {
   padding: 10px 18px;
+}
+
+.site-nav-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  padding: 0;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.theme-toggle:hover {
+  border-color: var(--ruby);
+  color: var(--ruby);
+}
+
+.theme-toggle span {
+  display: inline-flex;
+}
+
+/* The toggle only works with the script in the page's head */
+@media (scripting: none) {
+  .theme-toggle {
+    display: none;
+  }
 }
 
 /* Home */
@@ -2404,6 +2475,22 @@ p.next-talks {
 
   .site-nav {
     justify-content: center;
+  }
+}
+
+/* Tight enough that "Get involved", the call to action and the theme toggle
+   share one line on a 360px phone */
+@media (max-width: 480px) {
+  .site-nav {
+    column-gap: 16px;
+  }
+
+  .site-nav-actions {
+    gap: 8px;
+  }
+
+  .site-nav-cta {
+    padding-inline: 16px;
   }
 }
 
