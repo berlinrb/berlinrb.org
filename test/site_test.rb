@@ -59,7 +59,7 @@ class SiteTest < Minitest::Test
     assert_includes home, 'rel="icon" href="assets/logo.svg"'
   end
 
-  def test_every_page_applies_the_chosen_theme_before_the_stylesheet_and_offers_the_toggle_in_its_footer
+  def test_every_page_applies_the_chosen_theme_before_the_stylesheet_and_offers_the_toggle_in_its_header
     pages = %w[index.html press/index.html talks/index.html meetups/1/index.html].map { [_1, read(_1)] }
     pages += %w[imprint privacy].map { [_1, @site.send(:fill, File.read(File.join(Berlinrb::Site::ROOT, _1, "index.html")), "/#{_1}/")] }
     pages.each do |name, html|
@@ -67,9 +67,10 @@ class SiteTest < Minitest::Test
       assert script, "#{name} has the theme script"
       assert_operator html.index(%(<meta name="theme-color" content="#141311")), :<, script, "#{name}: the script reads the theme-color metas"
       assert_operator script, :<, html.index(%(<link rel="stylesheet")), "#{name}: the theme applies before the first paint"
-      footer = html[%r{<footer.*</footer>}m]
-      assert_includes footer, %(<button class="theme-toggle" type="button"><span class="theme-to-dark">), name
-      assert_includes footer, %(Light theme</span></button>), name
+      header = html[%r{<header class="site-header">.*</header>}m]
+      assert_includes header, %(Submit a talk</a><button class="theme-toggle" type="button"><span class="theme-to-dark">), name
+      assert_includes header, %(<span class="visually-hidden">Light theme</span></span></button></span>), name
+      refute_includes html[%r{<footer.*</footer>}m], "theme-toggle", name
     end
   end
 

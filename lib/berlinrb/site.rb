@@ -29,8 +29,7 @@ module Berlinrb
       "latest-talk" => "home_latest_talk",
       "recent-photos" => "home_photos",
       "site-header" => "header",
-      "theme-script" => "theme",
-      "theme-toggle" => "theme_toggle"
+      "theme-script" => "theme"
     }.freeze
 
     include ERB::Util

@@ -31,7 +31,7 @@
   --card-time: 0.45s;
 }
 
-/* The footer's theme toggle (templates/theme_toggle.html.erb, run by
+/* The theme toggle in the header (templates/header.html.erb, run by
    templates/theme.html.erb) overrides the system preference. Colors follow
    color-scheme through light-dark(); anything else that changes in the dark
    needs a rule under both
@@ -494,33 +494,6 @@ a:hover {
   font-size: 0.8rem;
 }
 
-.theme-toggle {
-  margin-left: auto;
-  border: 0;
-  background: none;
-  padding: 0;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.theme-toggle:hover {
-  color: var(--ink);
-}
-
-.theme-toggle span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* The toggle only works with the script in the page's head */
-@media (scripting: none) {
-  .theme-toggle {
-    display: none;
-  }
-}
-
 /* Small screens: stack the hero, center the identity */
 
 @media (max-width: 840px) {
@@ -542,10 +515,6 @@ a:hover {
   .footer-social,
   .footer-legal {
     justify-content: center;
-  }
-
-  .theme-toggle {
-    margin-left: 0;
   }
 }
 
@@ -1919,6 +1888,41 @@ a:hover {
   padding: 10px 18px;
 }
 
+.site-nav-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  padding: 0;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.theme-toggle:hover {
+  border-color: var(--ruby);
+  color: var(--ruby);
+}
+
+.theme-toggle span {
+  display: inline-flex;
+}
+
+/* The toggle only works with the script in the page's head */
+@media (scripting: none) {
+  .theme-toggle {
+    display: none;
+  }
+}
+
 /* Home */
 
 .home-hero {
@@ -2471,6 +2475,22 @@ p.next-talks {
 
   .site-nav {
     justify-content: center;
+  }
+}
+
+/* Tight enough that "Get involved", the call to action and the theme toggle
+   share one line on a 360px phone */
+@media (max-width: 480px) {
+  .site-nav {
+    column-gap: 16px;
+  }
+
+  .site-nav-actions {
+    gap: 8px;
+  }
+
+  .site-nav-cta {
+    padding-inline: 16px;
   }
 }
 
