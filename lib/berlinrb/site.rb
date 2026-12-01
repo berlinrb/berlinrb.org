@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
+require "cgi"
 require "erb"
 require "fileutils"
 require "json"
+require "time"
 require_relative "meetups"
 require_relative "markdown"
 require_relative "photos"
@@ -105,19 +107,40 @@ module Berlinrb
     # A recorded talk's written companion, data/talks/<video>.md, split at its
     # ## headings into the sections its page shows. Links to moments in the
     # recording become play buttons, except in the chapter list, which is
-    # nothing but those links.
+    # nothing but those links. Every heading within a section gets an id and
+    # a link to itself, so a part of the talk can be shared.
     def summary_sections(talk)
       file = talk["video"] && summary_file(talk)
       return [] unless file && File.exist?(file)
-      (@summaries ||= {})[file] ||= Markdown.sections(File.read(file)).map do |title, markdown|
-        id = Meetups.slug(title)
-        html = Markdown.html(markdown)
-        html = if id == "chapters"
-          html.sub("<ul>", %(<ul style="--rows: #{(html.scan("<li>").size / 2.0).ceil}">))
-        else
-          html.gsub(%(<a href="#{video_url(talk["video"])}&amp;t=), %(<a class="timestamp" href="#{video_url(talk["video"])}&amp;t=))
+      (@summaries ||= {})[file] ||= begin
+        parts = Markdown.sections(File.read(file)).map { |title, markdown| [Meetups.slug(title), title, markdown] }
+        taken = PAGE_IDS + parts.flat_map { |id, *| [id, "#{id}-title"] }
+        parts.map do |id, title, markdown|
+          html = Markdown.html(markdown)
+          html = if id == "chapters"
+            html.sub("<ul>", %(<ul style="--rows: #{(html.scan("<li>").size / 2.0).ceil}">))
+          else
+            link_headings(html.gsub(%(<a href="#{video_url(talk["video"])}&amp;t=), %(<a class="timestamp" href="#{video_url(talk["video"])}&amp;t=)), taken)
+          end
+          { "id" => id, "title" => title, "markdown" => markdown, "html" => html }
         end
-        { "id" => id, "title" => title, "markdown" => markdown, "html" => html }
+      end
+    end
+
+    # Ids a talk page uses outside its summary, which no heading may take.
+    PAGE_IDS = %w[chapters-title abstract-title ai-note].freeze
+
+    # The id comes from the heading's words without its play button, and is
+    # numbered when another heading on the page already has it.
+    def link_headings(html, taken)
+      html.gsub(%r{<(h[34])>(.*?)</\1>}) do
+        level, inner = $1, $2
+        title = inner.sub(%r{\s*<a class="timestamp".*?</a>}, "").gsub(/<[^>]+>/, "").strip
+        base = Meetups.slug(CGI.unescapeHTML(title)).then { _1.empty? ? "section" : _1 }
+        id, number = base, 1
+        id = "#{base}-#{number += 1}" while taken.include?(id)
+        taken << id
+        %(<#{level} id="#{id}">#{inner}#{render("section_link", id: id, title: title).strip}</#{level}>)
       end
     end
 
@@ -215,12 +238,30 @@ module Berlinrb
       list.size > words ? "#{list.first(words).join(" ")}…" : list.join(" ")
     end
 
+    # Search results cut titles past about 65 characters and descriptions past
+    # about 160, so pages keep theirs within that.
+    TITLE_LIMIT = 65
+    DESCRIPTION_LIMIT = 160
+
+    # The text up to the last whole word that fits the limit, with an ellipsis.
+    def snippet(text, limit = DESCRIPTION_LIMIT)
+      text = text.to_s.split.join(" ")
+      return text if text.length <= limit
+      "#{text[0, limit].sub(/\s+\S*\z/, "").sub(/[\s,;:.]+\z/, "")}…"
+    end
+
     def render_gallery(meetup)
       render("gallery", meetup: meetup).strip
     end
 
     def render_talk_card(talk, meetup: false)
       render("talk_card", talk: talk, show_meetup: meetup).strip
+    end
+
+    # The arrow at the foot of a card whose title link covers the whole card.
+    # It points up and out when the card leaves the site.
+    def render_card_arrow(external: false)
+      render("card_arrow", external: external).strip
     end
 
     # A pill that opens a short note beside it. The note is HTML, so escape
@@ -251,7 +292,8 @@ module Berlinrb
         "eventStatus" => "https://schema.org/EventScheduled",
         "eventAttendanceMode" => meetup["livestream_luma"] ? "https://schema.org/MixedEventAttendanceMode" : "https://schema.org/OfflineEventAttendanceMode",
         "location" => place(meetup),
-        "organizer" => { "@id" => "#{ORIGIN}/#organization" },
+        "organizer" => { "@type" => "Organization", "@id" => "#{ORIGIN}/#organization", "name" => "Berlin.rb", "url" => "#{ORIGIN}/" },
+        "performer" => talks_for(meetup).map { { "@type" => "Person", "name" => _1["speaker"] } }.then { _1.empty? ? nil : _1 },
         "isAccessibleForFree" => true,
         "offers" => meetup["luma"] && { "@type" => "Offer", "url" => luma_url(meetup["luma"]), "price" => 0, "priceCurrency" => "EUR", "availability" => "https://schema.org/InStock" },
         "image" => "#{ORIGIN}/assets/og.png",
@@ -300,26 +342,41 @@ module Berlinrb
     def head(name, meetup: nil, talk: nil)
       case name
       when "meetup"
-        { title: "Berlin.rb ##{meetup["number"]}: #{talks_for(meetup).map { short_title(_1) || _1["speaker"] }.join(", ").then { _1.empty? ? short_date(meetup["date"]) : _1 }}", description: description(meetup),
+        { title: meetup_title(meetup), description: snippet(description(meetup)),
           path: meetup_path(meetup), alternate: markdown_url(meetup_path(meetup)), image: photos(meetup).first&.fetch("src") || talks_for(meetup).find { _1["video"] && thumbnail?(_1["video"]) }&.then { thumbnail(_1["video"]) },
-          ld: [event_ld(meetup), breadcrumbs([["Meetups", "/#past-meetups"], ["Berlin.rb ##{meetup["number"]}", meetup_path(meetup)]])] }
+          ld: [event_ld(meetup), breadcrumbs([["Meetups", "/meetups/"], ["Berlin.rb ##{meetup["number"]}", meetup_path(meetup)]])] }
       when "talk"
-        { title: "#{talk["title"]} · #{talk["speaker"]} · Berlin.rb", description: excerpt(tldr(talk) || talk["abstract"], 30).then { _1.empty? ? "#{talk["title"]}, a talk by #{talk["speaker"]} at Berlin.rb ##{talk["meetup"]["number"]}." : _1 },
+        { title: talk_title(talk), description: snippet(tldr(talk) || talk["abstract"]).then { _1.empty? ? "#{talk["title"]}, a talk by #{talk["speaker"]} at Berlin.rb ##{talk["meetup"]["number"]}." : _1 },
           path: talk_path(talk), alternate: markdown_url(talk_path(talk)), image: talk["video"] && thumbnail?(talk["video"]) ? thumbnail(talk["video"]) : nil,
           ld: [talk_ld(talk), breadcrumbs([["Berlin.rb ##{talk["meetup"]["number"]}", meetup_path(talk["meetup"])], [talk["title"], talk_path(talk)]])] }
       when "photos"
-        { title: "Photos \u00b7 Berlin.rb", description: "Photos from every Berlin.rb, the Ruby meetup for the Berlin Ruby community.",
+        { title: "Ruby Meetup Photos from Berlin \u00b7 Berlin.rb", description: "Photos from every Berlin.rb, the Ruby meetup for the Berlin Ruby community.",
           path: "/photos/", image: past.lazy.map { photos(_1).first }.find(&:itself)&.fetch("src"), ld: [breadcrumbs([["Photos", "/photos/"]])] }
       when "meetups"
-        { title: "Meetups \u00b7 Berlin.rb", description: "Every Berlin.rb meetup, past and upcoming, with talks, recordings and photos.",
+        { title: "Ruby Meetups in Berlin \u00b7 Berlin.rb", description: "Every Berlin.rb Ruby meetup in Berlin, past and upcoming, with talks, recordings and photos.",
           path: "/meetups/", image: nil, ld: [breadcrumbs([["Meetups", "/meetups/"]])] }
       when "get_involved"
-        { title: "Get involved \u00b7 Berlin.rb", description: "Give a talk at Berlin.rb, host a meetup at your office, or sponsor one. Tell us and an organizer gets back to you.",
+        { title: "Give a Ruby Talk or Host a Meetup in Berlin \u00b7 Berlin.rb", description: "Give a talk at Berlin.rb, host a meetup at your office, or sponsor one. Tell us and an organizer gets back to you.",
           path: "/get-involved/", image: nil, ld: [breadcrumbs([["Get involved", "/get-involved/"]])] }
       when "talks"
-        { title: "Talks · Berlin.rb", description: "Every talk given at Berlin.rb, the Ruby meetup for the Berlin Ruby community, with recordings.",
+        { title: "Ruby and Rails Talks with Recordings · Berlin.rb", description: "Every talk given at Berlin.rb, the Ruby meetup for the Berlin Ruby community, with recordings.",
           path: "/talks/", image: nil, ld: [breadcrumbs([["Talks", "/talks/"]])] }
       end
+    end
+
+    # "Berlin.rb #3: Herb, Hotwire Native", or the speakers when the talks'
+    # titles make it too long for search results.
+    def meetup_title(meetup)
+      talks = talks_for(meetup)
+      return "Berlin.rb ##{meetup["number"]}: Ruby Meetup in Berlin, #{short_date(meetup["date"])}" if talks.empty?
+      title = "Berlin.rb ##{meetup["number"]}: #{talks.map { short_title(_1) || _1["speaker"] }.join(", ")}"
+      title.length > TITLE_LIMIT ? "Berlin.rb ##{meetup["number"]}: #{talks.map { _1["speaker"] }.join(", ")}" : title
+    end
+
+    # A long title gives way to its short one: "HiFuMi · Paweł Strzałkowski · Berlin.rb".
+    def talk_title(talk)
+      title = "#{talk["title"]} · #{talk["speaker"]} · Berlin.rb"
+      title.length > TITLE_LIMIT ? "#{short_title(talk)} · #{talk["speaker"]} · Berlin.rb" : title
     end
 
     def talk_ld(talk)
@@ -372,9 +429,17 @@ module Berlinrb
       (@written ||= []) << path
     end
 
+    # Every page's title, description and structured data are written here and
+    # in the templates, so a change to them counts as a change to every page.
+    RENDERED_BY = %w[lib/berlinrb/site.rb templates].freeze
+
+    # Each page's <lastmod> is the last commit to what it's built from, to the
+    # second, so IndexNow (.github/scripts/indexnow.rb) hears of a change made
+    # later on a day that already changed the page.
     def sitemap
-      pages = %w[index.html press/index.html imprint/index.html privacy/index.html].map { [_1.delete_suffix("index.html"), lastmod(_1)] }
-      data = lastmod("data/meetups.yml")
+      code = lastmod(*RENDERED_BY)
+      pages = %w[index.html press/index.html imprint/index.html privacy/index.html].map { [_1.delete_suffix("index.html"), [lastmod(_1), code].compact.max] }
+      data = [lastmod("data/meetups.yml"), code].compact.max
       pages += @meetups.map { [meetup_path(_1).delete_prefix("/"), data] }
       pages += talks.select { _1["title"] }.map do |talk|
         summary = lastmod(summary_path(talk)) if talk["video"] && File.exist?(summary_file(talk))
@@ -384,13 +449,13 @@ module Berlinrb
       pages << ["photos/", data]
       pages << ["meetups/", data]
       pages << ["get-involved/", data]
-      urls = pages.map { |path, date| "  <url><loc>#{ORIGIN}/#{path}</loc>#{date && "<lastmod>#{date}</lastmod>"}</url>" }
+      urls = pages.map { |path, time| "  <url><loc>#{ORIGIN}/#{path}</loc>#{time && "<lastmod>#{time.utc.iso8601}</lastmod>"}</url>" }
       %(<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n#{urls.join("\n")}\n</urlset>\n)
     end
 
-    def lastmod(path)
-      date = IO.popen(["git", "-C", @root, "log", "-1", "--format=%cs", "--", path], err: File::NULL, &:read).strip
-      date.empty? ? nil : date
+    def lastmod(*paths)
+      time = IO.popen(["git", "-C", @root, "log", "-1", "--format=%ct", "--", *paths], err: File::NULL, &:read).strip
+      time.empty? ? nil : Time.at(Integer(time))
     end
   end
 end

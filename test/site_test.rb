@@ -37,11 +37,11 @@ class SiteTest < Minitest::Test
     meetups = Berlinrb::Meetups.new([
       { "number" => 1, "date" => "2026-09-08", "starts_at" => "18:30", "venue" => "ablefy", "signups_in_person" => 100, "signups_online" => 11, "about" => "<p>From Luma</p>",
         "talks" => [{ "speaker" => "Carmine Paolino", "title" => "RubyLLM 2.0: Beyond Agents", "video" => "abc" }] },
-      { "number" => 2, "date" => "2026-10-13", "about" => "<p><strong>Rafał Cymerys</strong>, then Stephen Margheim</p>",
+      { "number" => 2, "date" => "2026-10-13", "livestream" => "live2", "about" => "<p><strong>Rafał Cymerys</strong>, then Stephen Margheim</p>",
         "talks" => [{ "speaker" => "Stephen Margheim", "title" => "The ZARchitecture: How", "abstract" => "Code is cheap now.", "video" => "ghi" },
                     { "speaker" => "Rafal Cymerys", "title" => "Let Your Software", "video" => "def", "slides" => SLIDES }] },
       { "number" => 3, "date" => "2026-11-10", "luma" => "05tfdlpk",
-        "talks" => [{ "speaker" => "Marco Roth", "title" => "Herb", "slides" => "/slides/3/marco-roth.pdf" }, { "speaker" => "Alex Adam" }] }
+        "talks" => [{ "speaker" => "Marco Roth", "title" => "Herb", "abstract" => "Templates, parsed.", "slides" => "/slides/3/marco-roth.pdf" }, { "speaker" => "Alex Adam" }] }
     ])
     @site = Berlinrb::Site.new(meetups, today: Date.new(2026, 10, 14), root: @root, out: @out)
     @site.build
@@ -75,18 +75,24 @@ class SiteTest < Minitest::Test
 
   def test_dark_only_styles_also_follow_the_theme_toggle
     css = File.read(File.join(Berlinrb::Site::ROOT, "styles.css")).gsub(%r{/\*.*?\*/}m, "")
-    rules = ->(text) { text.scan(/^\s*([^{}@]+?)\s*\{([^{}]*)\}/).map { |selectors, body| [selectors.split(/,\s*/), body.split.join(" ")] } }
+    rules = lambda do |text|
+      text.scan(/^\s*([^{}@]+?)\s*\{([^{}]*)\}/).flat_map do |selectors, body|
+        declarations = body.split(/;\s*/).map { _1.split.join(" ") }.reject(&:empty?)
+        selectors.split(/,\s*/).map { [_1, declarations] }
+      end
+    end
     blocks = css.scan(/^@media \(prefers-color-scheme: dark\) \{\n(.*?)^\}/m).flatten
     refute_empty blocks
-    forced = rules.(css.gsub(/^@media.*?^\}/m, ""))
-    blocks.flat_map(&rules).each do |selectors, body|
-      selectors.each do |selector|
-        assert selector.start_with?(%(:root:not([data-theme="light"]) )), "#{selector} would ignore a chosen light theme"
-        dark = selector.sub(%(:root:not([data-theme="light"])), %(:root[data-theme="dark"]))
-        assert forced.any? { |s, b| s.include?(dark) && b == body }, "#{dark} { #{body} } is missing, so a chosen dark theme misses it"
+    forced = rules.(css.gsub(/^@media.*?^\}/m, "")).group_by(&:first).transform_values { _1.flat_map(&:last) }
+    blocks.flat_map(&rules).each do |selector, declarations|
+      assert selector.start_with?(%(:root:not([data-theme="light"]))), "#{selector} would ignore a chosen light theme"
+      dark = selector.sub(%(:root:not([data-theme="light"])), %(:root[data-theme="dark"]))
+      declarations.each do |declaration|
+        assert_includes forced.fetch(dark, []), declaration, "#{dark} misses #{declaration}, so a chosen dark theme misses it"
       end
     end
   end
+
 
   def test_footers_link_to_the_discord_channel
     link = '<a href="https://discord.gg/AxPaDEcfST">Discord</a>'
@@ -116,7 +122,7 @@ class SiteTest < Minitest::Test
     assert_includes talk, %(<a class="video-link player-start" href="https://www.youtube.com/watch?v=abc">)
     assert_includes talk, %(<ul style="--rows: 2">)
     assert_includes talk, %(<li><a href="https://www.youtube.com/watch?v=abc&amp;t=0s">0:00</a> Intro</li>)
-    assert_includes talk, %(<h3>Agents <a class="timestamp" href="https://www.youtube.com/watch?v=abc&amp;t=90s">1:30</a></h3>)
+    assert_includes talk, %(<h3 id="agents">Agents <a class="timestamp" href="https://www.youtube.com/watch?v=abc&amp;t=90s">1:30</a><a class="section-link" href="#agents" aria-label="Link to this section: Agents">)
     assert_includes talk, %(<section class="page-section prose talk-notes" id="mentioned-in-the-talk")
     assert_includes talk, %(Written with AI</button><span id="ai-note" popover style="position-anchor: --ai-note">This summary was written with AI from the recording, then checked by Berlin.rb and Carmine Paolino.)
     assert_includes talk, "&lt;script&gt;alert(1)&lt;/script&gt;"
@@ -153,6 +159,44 @@ class SiteTest < Minitest::Test
     assert_match %r{\A<span class="tip"><button type="button" popovertarget="ai-note" style="anchor-name: --ai-note"><svg [^>]+ aria-hidden="true">.+</svg>Q &amp; A</button>}, tip
     assert tip.end_with?(%(<span id="ai-note" popover style="position-anchor: --ai-note"><a href="/">Note</a></span></span>))
     assert_raises(ArgumentError) { @site.render_tip("AI note", "Label", "Note") }
+  end
+
+  def test_a_summary_replaces_the_abstract_on_the_talk_page
+    talk = { "speaker" => "Carmine Paolino", "title" => "RubyLLM 2.0: Beyond Agents", "abstract" => "In his own words.", "video" => "abc" }
+    Dir.mktmpdir do |out|
+      Berlinrb::Site.new(Berlinrb::Meetups.new([{ "number" => 1, "date" => "2026-09-08", "talks" => [talk] }]), today: Date.new(2026, 10, 14), root: @root, out: out).build
+      page = File.read(File.join(out, "talks/carmine-paolino-rubyllm-2-0-beyond-agents/index.html"))
+      refute_includes page, "About the talk"
+      refute_includes page, "<p>In his own words.</p>"
+      assert_includes File.read(File.join(out, "talks/carmine-paolino-rubyllm-2-0-beyond-agents.md")), "## About the talk\n\nIn his own words."
+    end
+    # Without an opening paragraph to describe the talk, the abstract stays.
+    assert_includes read("talks/stephen-margheim-the-zarchitecture-how/index.html"), %(<h2 id="abstract-title">About the talk</h2>)
+    assert_includes read("talks/marco-roth-herb/index.html"), %(<h2 id="abstract-title">About the talk</h2>)
+  end
+
+  def test_every_heading_in_a_summary_links_to_itself_with_an_id_of_its_own
+    File.write(File.join(@root, "data/talks/xyz.md"), <<~MD)
+      ## Summary
+
+      ### Takeaways [1:00](https://www.youtube.com/watch?v=xyz&t=60s)
+
+      #### Ruby & **Rails** with `map` [1:30](https://www.youtube.com/watch?v=xyz&t=90s)
+
+      ### Takeaways
+
+      ### Summary
+
+      ### 🚀
+
+      ## Background
+
+      - **Not a heading.** Text.
+    MD
+    headings = @site.summary_sections({ "video" => "xyz" }).flat_map { _1["html"].scan(%r{<(h[34]) id="([^"]+)">(.*?)</\1>}) }
+    assert_equal %w[takeaways ruby-rails-with-map takeaways-2 summary-2 section], headings.map { _2 }
+    assert_includes headings[1][2], %(<a class="timestamp" href="https://www.youtube.com/watch?v=xyz&amp;t=90s">1:30</a><a class="section-link" href="#ruby-rails-with-map" aria-label="Link to this section: Ruby &amp; Rails with map">)
+    headings.each { |_, id, inner| assert_equal 1, inner.scan(%(href="##{id}")).size, id }
   end
 
   def test_recorded_talks_without_a_summary_only_gain_the_player
@@ -242,6 +286,29 @@ class SiteTest < Minitest::Test
     assert_includes meetup, "<dt>Recorded talks</dt>"
   end
 
+  def test_talk_cards_open_the_talk_page_instead_of_youtube
+    link = %(<a class="card-link" href="/talks/carmine-paolino-rubyllm-2-0-beyond-agents/">)
+    featured = read("talks/index.html")[%r{<section class="featured-talk".*?</section>}m]
+    assert_includes featured, %(<a class="card-link" href="/talks/rafal-cymerys-let-your-software/">)
+    refute_includes featured, "youtube.com"
+    { "talks/index.html" => link, "meetups/1/index.html" => link,
+      "index.html" => %(<a class="card-link" href="/talks/stephen-margheim-the-zarchitecture-how/">) }.each do |path, card|
+      page = read(path)
+      assert page.include?(card), "#{path} links the card to the talk page"
+      assert page.include?(%(<span class="card-arrow"><svg)), "#{path} shows the card arrow"
+      cards = page.scan(%r{<article class="talk-card">.*?</article>|<section class="featured-talk".*?</section>|<ul class="latest-talks-list">.*?</ul>}m)
+      refute_empty cards, path
+      cards.each { refute_includes _1, "video-link", "#{path} cards have no play button" }
+    end
+    refute_includes read("meetups/3/index.html")[/<h3>Alex Adam<\/h3>.*?<\/article>/m], "card-arrow"
+  end
+
+  def test_livestream_cards_say_they_leave_for_youtube
+    card = read("talks/index.html")[%r{<li data-kind="livestream">.*?</li>}m]
+    assert_includes card, %(<a class="card-link" href="https://www.youtube.com/watch?v=live2">)
+    assert_includes card, %(d="M5.22 14.78) # arrow-up-right
+  end
+
   def test_talks_and_meetups_have_markdown_versions_for_agents
     talk = read("talks/carmine-paolino-rubyllm-2-0-beyond-agents.md")
     assert talk.start_with?("# RubyLLM 2.0: Beyond Agents\n")
@@ -283,5 +350,58 @@ class SiteTest < Minitest::Test
     sitemap = read("sitemap.xml")
     assert_includes sitemap, "https://berlinrb.org/meetups/1/"
     assert_includes sitemap, "https://berlinrb.org/talks/carmine-paolino-rubyllm-2-0-beyond-agents/"
+  end
+
+  def test_sitemap_dates_pages_by_their_data_and_templates_to_the_second
+    commit = lambda do |path, time|
+      FileUtils.mkdir_p(File.dirname(File.join(@root, path)))
+      File.write(File.join(@root, path), time)
+      env = { "GIT_AUTHOR_DATE" => time, "GIT_COMMITTER_DATE" => time, "GIT_AUTHOR_NAME" => "t", "GIT_AUTHOR_EMAIL" => "t@example.com",
+              "GIT_COMMITTER_NAME" => "t", "GIT_COMMITTER_EMAIL" => "t@example.com" }
+      [%w[init -q], ["add", path], %w[-c commit.gpgsign=false commit -q -m change]].each do |args|
+        assert system(env, "git", "-C", @root, *args, out: File::NULL, err: File::NULL), "git #{args.first}"
+      end
+    end
+    commit.("data/meetups.yml", "2026-11-13T17:36:58+01:00")
+    commit.("templates/talk.html.erb", "2026-11-13T22:40:38+01:00")
+    @site.build
+
+    assert_includes read("sitemap.xml"), "<loc>https://berlinrb.org/meetups/1/</loc><lastmod>2026-11-13T21:40:38Z</lastmod>"
+  end
+  def test_titles_and_descriptions_fit_search_results
+    long = "word " * 50
+    snippet = @site.snippet(long)
+    assert_operator snippet.length, :<=, 160
+    assert snippet.end_with?("word…")
+    assert_equal "Short enough.", @site.snippet("Short  enough.")
+
+    meetups = Berlinrb::Meetups.new([
+      { "number" => 4, "date" => "2026-12-08", "about" => "<p>Luma</p>",
+        "talks" => [{ "speaker" => "Rafał Cymerys", "title" => "Let Your Software Write Its Own Code: Runtime Code Generation in Production", "video" => "def" },
+                    { "speaker" => "Stephen Margheim", "title" => "The ZARchitecture and why we evolved a fintech for AI-driven development", "abstract" => long }] }
+    ])
+    Berlinrb::Site.new(meetups, today: Date.new(2026, 12, 9), root: @root, out: @out).build
+    meetup = read("meetups/4/index.html")
+    assert_includes meetup, "<title>Berlin.rb #4: Rafał Cymerys, Stephen Margheim</title>"
+    assert_operator meetup[/<meta name="description" content="([^"]*)"/, 1].length, :<=, 160
+    talk = read("talks/rafal-cymerys-let-your-software-write-its-own-code-runtime-code-generation-in-production/index.html")
+    assert_includes talk, "<title>Let Your Software Write Its Own Code · Rafał Cymerys · Berlin.rb</title>"
+    talk = read("talks/stephen-margheim-the-zarchitecture-and-why-we-evolved-a-fintech-for-ai-driven-development/index.html")
+    assert_operator talk[/<meta name="description" content="([^"]*)"/, 1].length, :<=, 160
+  end
+
+  def test_events_name_their_organizer_and_speakers
+    graph = JSON.parse(read("meetups/2/index.html")[%r{<script type="application/ld\+json">(.*?)</script>}m, 1])["@graph"]
+    event = graph.find { _1["@type"] == "Event" }
+    assert_equal({ "@type" => "Organization", "@id" => "https://berlinrb.org/#organization", "name" => "Berlin.rb", "url" => "https://berlinrb.org/" }, event["organizer"])
+    assert_equal ["Rafal Cymerys", "Stephen Margheim"], event["performer"].map { _1["name"] }.sort
+    crumbs = graph.find { _1["@type"] == "BreadcrumbList" }["itemListElement"]
+    assert_equal "https://berlinrb.org/meetups/", crumbs[1]["item"]
+  end
+
+  def test_list_pages_say_what_they_list_in_their_titles
+    assert_includes read("index.html"), "<title>Berlin.rb &middot; Ruby and Rails Meetup for the Berlin Ruby Community</title>"
+    assert_includes read("meetups/index.html"), "<title>Ruby Meetups in Berlin · Berlin.rb</title>"
+    assert_includes read("talks/index.html"), "<title>Ruby and Rails Talks with Recordings · Berlin.rb</title>"
   end
 end
