@@ -152,6 +152,9 @@
   ends_at: '22:00'
   luma: wbdh6v2d
   talks:
+  - speaker: Andrew Culver
+    title: Engineering Community
+    format: Lightning (5 min)
   - speaker: Alex Adam
     format: Talk (40 min)
     title: Who Builds the Traffic Lights? What the automobile teaches us about AI
@@ -198,6 +201,8 @@
   ends_at: '22:00'
   luma: sbqfwfyv
   talks:
+  - speaker: Rosa Gutiérrez
+    format: Talk (40 min)
   - speaker: Hana Harencarova
     format: to agree
   livestream_luma: n3p9dbtx
