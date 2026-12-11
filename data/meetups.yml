@@ -155,6 +155,14 @@
   - speaker: Andrew Culver
     title: Engineering Community
     format: Lightning (5 min)
+  - speaker: Marco Roth
+    format: Talk (40 min)
+    title: Reactive Rails Views, No Rewrite Required
+    abstract: What if your existing Rails views could become reactive without rewriting
+      them? In this talk, we'll explore how ReActionView brings fine-grained reactivity
+      to HTML+ERB while staying compatible with Action View. We'll look at how existing
+      templates can become reactive, how updates are tracked and rendered, and what
+      this could mean for the future of the Rails view layer.
   - speaker: Alex Adam
     format: Talk (40 min)
     title: Who Builds the Traffic Lights? What the automobile teaches us about AI
@@ -166,14 +174,6 @@
       You'll leave with a map of the jobs that grow around a new technology, and a better idea of where they are for AI. For developers who are excited about AI, worried about it, or both.
 
       If AI is the car, who builds the traffic lights?
-  - speaker: Marco Roth
-    format: Talk (40 min)
-    title: Reactive Rails Views, No Rewrite Required
-    abstract: What if your existing Rails views could become reactive without rewriting
-      them? In this talk, we'll explore how ReActionView brings fine-grained reactivity
-      to HTML+ERB while staying compatible with Action View. We'll look at how existing
-      templates can become reactive, how updates are tracked and rendered, and what
-      this could mean for the future of the Rails view layer.
   livestream_luma: 80cv1zsp
   about: |-
     <p>Berlin.rb is a regular meetup for Berlin&#39;s Ruby community. Join us for talks, food and time to get to know each other.</p>
@@ -195,6 +195,9 @@
     <p><strong>Recording:</strong> the talks are published on our <a href="https://www.youtube.com/@berlinrb_org">YouTube channel</a> afterwards, so you can catch up if the time doesn&#39;t work for you.</p>
   venue: 1KOMMA5° Showroom Berlin
   address: Sonnenallee 221/1. OG, Berlin
+  signups_online: 12
+  signups_in_person: 58
+  livestream: ZJV62QrRjIw
 - number: 5
   date: '2027-01-12'
   starts_at: '18:30'
@@ -209,8 +212,7 @@
   about: |-
     <p>Berlin.rb is a regular meetup for Berlin&#39;s Ruby community. Join us for talks, food and time to get to know each other.</p>
     <p><strong>Talks</strong></p>
-    <ul><li><strong>Hana Harencarova</strong>: talk to be announced</li></ul>
-    <p>Want to give the second one? <a href="https://berlinrb.org/get-involved/#speak">Submit it here</a>.</p>
+    <ul><li><strong>Rosa Gutiérrez</strong>: talk to be announced</li><li><strong>Hana Harencarova</strong>: talk to be announced</li></ul>
     <p>Whether you&#39;ve been writing Ruby for 15 years or you&#39;re just curious about the language, everyone&#39;s welcome. Food and drinks provided.</p>
     <p>Interested in giving a talk at a future meetup, or hosting or sponsoring one? Reach out to hello@berlinrb.org.</p>
     <p><strong>Watching from home:</strong> the talks are streamed live. <a href="https://luma.com/n3p9dbtx">Register for the livestream event</a> instead. Please only register here if you&#39;re coming to the venue, so we know how many seats and how much food we need.</p>
@@ -220,8 +222,7 @@
   livestream_about: |-
     <p>Berlin.rb is a regular meetup for Berlin&#39;s Ruby community, and we stream the talks live.</p>
     <p><strong>Talks</strong></p>
-    <ul><li><strong>Hana Harencarova</strong>: talk to be announced</li></ul>
-    <p>Want to give the second one? <a href="https://berlinrb.org/get-involved/#speak">Submit it here</a>.</p>
+    <ul><li><strong>Rosa Gutiérrez</strong>: talk to be announced</li><li><strong>Hana Harencarova</strong>: talk to be announced</li></ul>
     <p>The stream goes out on our <a href="https://www.youtube.com/@berlinrb_org">YouTube channel</a>. Register here and you&#39;ll get a reminder when we go live.</p>
     <p>The food and the rest of the evening happen in the room. If you&#39;re in Berlin, come in person instead: the in-person event is on <a href="https://luma.com/berlinrb">our calendar</a>.</p>
     <p>Interested in giving a talk at a future meetup, or hosting or sponsoring one? Reach out to hello@berlinrb.org.</p>
