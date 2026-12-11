@@ -76,4 +76,14 @@ class PhotosTest < Minitest::Test
     assert_equal [File.join(@root, "2", "thumbs", "a.jpg")], Berlinrb::Photos.new(@root).process
     assert_equal [640, 512], Berlinrb::Photos.dimensions(File.join(@root, "2", "thumbs", "a.jpg"))
   end
+
+  def test_process_rebuilds_thumbnails_larger_than_allowed
+    skip "needs ImageMagick" unless system("command -v magick >/dev/null || command -v convert >/dev/null")
+    FileUtils.mkdir_p(File.join(@root, "2", "thumbs"))
+    magick = system("command -v magick >/dev/null") ? "magick" : "convert"
+    system(magick, "-size", "1000x800", "xc:gray", File.join(@root, "2", "a.jpg"), exception: true)
+    system(magick, "-size", "641x512", "xc:gray", File.join(@root, "2", "thumbs", "a.jpg"), exception: true)
+
+    assert_equal [File.join(@root, "2", "thumbs", "a.jpg")], Berlinrb::Photos.new(@root).process
+  end
 end

@@ -89,7 +89,7 @@ module Berlinrb
     end
 
     def thumbnail_fits?(photo, thumb)
-      return false unless File.exist?(thumb) && (actual = self.class.dimensions(thumb))
+      return false unless File.exist?(thumb) && (actual = self.class.dimensions(thumb)) && actual.max <= THUMB
       width, height = self.class.dimensions(photo)
       scale = [THUMB.fdiv([width, height].max), 1].min
       [width * scale, height * scale].zip(actual).all? { (_1 - _2).abs <= 1 }
