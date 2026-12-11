@@ -18,6 +18,12 @@ class PhotosTest < Minitest::Test
     assert_equal [30, 20], Berlinrb::Photos.dimensions(FIXTURE)
   end
 
+  def test_truncated_jpegs_have_no_dimensions
+    path = File.join(@root, "cut.jpg")
+    File.binwrite(path, "\xFF\xD8\xFF\xE0\x00".b)
+    assert_nil Berlinrb::Photos.dimensions(path)
+  end
+
   def test_names_are_lowercase_slugs
     assert_equal "img-0001", Berlinrb::Photos.name_for("photos/2/IMG 0001.JPG")
   end
@@ -48,5 +54,26 @@ class PhotosTest < Minitest::Test
     assert_equal %w[2/img-1.jpg 2/thumbs/img-1.jpg], written.map { _1.delete_prefix("#{@root}/") }
     refute File.exist?(File.join(@root, "2", "IMG 1.JPG"))
     assert_empty photos.process, "a second run has nothing to do"
+  end
+
+  def test_process_keeps_thumbnails_older_than_their_photo
+    skip "needs ImageMagick" unless system("command -v magick >/dev/null || command -v convert >/dev/null")
+    FileUtils.cp(FIXTURE, File.join(@root, "2", "a.jpg"))
+    photos = Berlinrb::Photos.new(@root)
+    photos.process
+    File.utime(Time.now, Time.now - 60, File.join(@root, "2", "thumbs", "a.jpg"))
+
+    assert_empty photos.process, "a fresh checkout's file times are no reason to rebuild"
+  end
+
+  def test_process_rebuilds_thumbnails_of_the_wrong_shape
+    skip "needs ImageMagick" unless system("command -v magick >/dev/null || command -v convert >/dev/null")
+    FileUtils.mkdir_p(File.join(@root, "2", "thumbs"))
+    magick = system("command -v magick >/dev/null") ? "magick" : "convert"
+    system(magick, "-size", "1000x800", "xc:gray", File.join(@root, "2", "a.jpg"), exception: true)
+    system(magick, "-size", "640x640", "xc:gray", File.join(@root, "2", "thumbs", "a.jpg"), exception: true)
+
+    assert_equal [File.join(@root, "2", "thumbs", "a.jpg")], Berlinrb::Photos.new(@root).process
+    assert_equal [640, 512], Berlinrb::Photos.dimensions(File.join(@root, "2", "thumbs", "a.jpg"))
   end
 end

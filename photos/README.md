@@ -8,7 +8,7 @@ To add photos:
 2. On GitHub, open this `photos` folder, choose **Add file → Upload files**, drag the whole folder in, pick **Create a new branch and start a pull request**, and open the pull request.
 3. A workflow resizes them, removes their metadata (camera, location), adds thumbnails, and commits that to the pull request. Merge it and they appear on the meetup page and on berlinrb.org/photos.
 
-JPEG and PNG work. Pick the good ones; no need to resize anything first. To credit the photographer, set `photographer:` on the meetup in `data/meetups.yml`. To take a photo down, delete it and its thumbnail.
+JPEG and PNG work. Pick the good ones; no need to resize anything first. To credit the photographer, set `photographer:` on the meetup in `data/meetups.yml`. To take a photo down, delete it and its thumbnail. To replace one under the same name, delete its thumbnail too, so `bin/photos` makes a new one.
 
 ## Local preparation (recommended)
 
