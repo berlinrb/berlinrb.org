@@ -325,8 +325,8 @@ module Berlinrb
       node["type"] == "text" ? node["text"].to_s : (node["content"] || []).map { prose_text(_1) }.join(" ")
     end
 
-    # YouTube: "Title – Speaker | Berlin.rb" is a talk, "Berlin.rb #N
-    # Livestream" is the whole evening.
+    # YouTube: "Title – Speaker | Berlin.rb" or "Title | Speaker |
+    # Berlin.rb" is a talk, "Berlin.rb #N Livestream" is the whole evening.
 
     def sync_youtube
       feed = REXML::Document.new(@http.call("https://www.youtube.com/feeds/videos.xml?channel_id=#{YOUTUBE_CHANNEL}"))
@@ -345,7 +345,7 @@ module Berlinrb
       if (number = video[:title][/\ABerlin\.rb #(\d+) Livestream\z/i, 1])
         meetup = @meetups.find(number.to_i) or return
         meetup["livestream"] = video[:id]
-      elsif (match = video[:title].match(/\A(?<title>.+?)\s+[–—-]\s+(?<speaker>[^–—|]+?)\s*\|\s*Berlin\.rb\z/))
+      elsif (match = video[:title].match(/\A(?<title>.+?)\s+[–—|-]\s+(?<speaker>[^–—|]+?)\s*\|\s*Berlin\.rb\z/))
         talk = talk_for(match[:speaker], video) or return
         talk["video"] = video[:id]
       else
