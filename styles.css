@@ -1108,10 +1108,11 @@ a:hover {
   background: #141311;
 }
 
-/* Beside the text, the thumbnail fills the card's height when the text runs
-   longer, cropping its sides rather than leaving a strip below it. */
+/* Beside the text, the thumbnail keeps 16:9 and sits in the middle when the
+   text runs longer. Stretching it to the card's height cropped its sides, and
+   the thumbnails are slides with the title and speaker near those edges. */
 :is(.talk-card, .featured-talk) > .talk-thumb {
-  align-self: stretch;
+  align-self: center;
   width: 100%;
 }
 
