@@ -9,6 +9,8 @@ class SyncTest < Minitest::Test
     <feed xmlns:yt="http://www.youtube.com/xml/schemas/2015">
       <entry><yt:videoId>live2</yt:videoId><title>Berlin.rb #2 Livestream</title><published>2026-10-14T07:09:16+00:00</published></entry>
       <entry><yt:videoId>talk1</yt:videoId><title>HiFuMi - The story of building – Paweł Strzałkowski | Berlin.rb</title><published>2026-10-13T23:01:59+00:00</published></entry>
+      <entry><yt:videoId>talk3</yt:videoId><title>Reactive Rails Views, No Rewrite Required | Marco Roth | Berlin.rb</title><published>2026-12-11T03:36:24+00:00</published></entry>
+      <entry><yt:videoId>review</yt:videoId><title>Berlin.rb 2026: Review &amp; What’s Next | Mikita Pridorozhko</title><published>2026-12-11T03:39:19+00:00</published></entry>
       <entry><yt:videoId>talk2</yt:videoId><title>Ablefy Digital Businesses – Viktor Schmidt | Berlin.rb</title><published>2026-09-10T17:24:47+00:00</published></entry>
     </feed>
   XML
@@ -57,6 +59,14 @@ class SyncTest < Minitest::Test
     assert_equal "HiFuMi", @meetups.find(1)["talks"].first["title"]
     assert_equal 1, @meetups.find(1)["talks"].size, "a video without a Basecamp talk is not added"
     assert File.exist?(File.join(@dir, "talk1.jpg"))
+  end
+
+  def test_youtube_attaches_a_talk_whose_title_and_speaker_are_separated_by_a_bar
+    stub_const(Berlinrb::Sync, :THUMBNAILS, @dir) { sync.run(%i[youtube]) }
+
+    assert_equal "talk3", @meetups.find(3)["talks"].find { _1["speaker"] == "Marco Roth" }["video"]
+    assert_nil @meetups.find(3)["talks"].find { _1["speaker"] == "Andrzej Krzywda" }["video"]
+    refute File.exist?(File.join(@dir, "review.jpg")), "a video not titled for Berlin.rb is ignored"
   end
 
   def test_luma_fills_meetups_and_announces_named_speakers
@@ -198,7 +208,7 @@ class SyncTest < Minitest::Test
     assert sync.failed?
     assert_equal ["Basecamp: API failed (Basecamp responded with 401 to GET /6219432/card_tables)"], sync.failures
     refute(sync.log.any? { _1.include?("skipped") })
-    assert_includes sync.log, "YouTube: read 3 videos"
+    assert_includes sync.log, "YouTube: read 5 videos"
     assert_equal talks, @meetups.find(3)["talks"]
   end
 
