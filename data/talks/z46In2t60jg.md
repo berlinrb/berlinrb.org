@@ -37,7 +37,7 @@ Almost a year ago, in a keynote at the San Francisco Ruby Conference, Marco desc
 
 #### Herb's engine ships with Rails 8.2 [3:02](https://www.youtube.com/watch?v=z46In2t60jg&t=182s)
 
-Rails 8.2, the next release, makes the Herb engine the default. Upgraded apps will use the Herb parser and engine for HTML+ERB. Erubi, the engine Rails has used for many years, stays for every other kind of ERB, such as JSON or YAML templates.
+Rails 8.2, the next release, makes the Herb engine the default. Apps that adopt the 8.2 defaults will use the Herb parser and engine for HTML+ERB. Erubi, the engine Rails has used for many years, stays for every other kind of ERB, such as JSON or YAML templates.
 
 #### Who uses it [3:40](https://www.youtube.com/watch?v=z46In2t60jg&t=220s)
 
