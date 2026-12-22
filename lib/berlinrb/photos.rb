@@ -48,7 +48,8 @@ module Berlinrb
           end
           written << target
         end
-        unless File.exist?(thumb) && File.mtime(thumb) >= File.mtime(target)
+        # File times change on every checkout, so judge a thumbnail by its size.
+        if written.any? || !thumbnail_fits?(target, thumb)
           FileUtils.mkdir_p(File.dirname(thumb))
           convert(target, thumb, THUMB, 76)
           written << thumb
@@ -67,10 +68,10 @@ module Berlinrb
         return nil unless file.read(2) == "\xFF\xD8".b
         loop do
           marker = file.read(2) or return nil
-          length = file.read(2).unpack1("n")
+          length = file.read(2)&.unpack1("n") or return nil
           if marker.getbyte(1).between?(0xC0, 0xCF) && ![0xC4, 0xC8, 0xCC].include?(marker.getbyte(1))
-            height, width = file.read(5).unpack("xnn")
-            return [width, height]
+            height, width = file.read(5)&.unpack("xnn")
+            return ([width, height] if width && height)
           end
           file.seek(length - 2, IO::SEEK_CUR)
         end
@@ -85,6 +86,13 @@ module Berlinrb
       return true if [width, height].max > FULL
       out, = Open3.capture2(*identify, "-format", "%[exif:*]", path, err: File::NULL)
       !out.strip.empty?
+    end
+
+    def thumbnail_fits?(photo, thumb)
+      return false unless File.exist?(thumb) && (actual = self.class.dimensions(thumb)) && actual.max <= THUMB
+      width, height = self.class.dimensions(photo)
+      scale = [THUMB.fdiv([width, height].max), 1].min
+      [width * scale, height * scale].zip(actual).all? { (_1 - _2).abs <= 1 }
     end
 
     def convert(source, target, size, quality)
